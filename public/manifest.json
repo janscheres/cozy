@@ -1,0 +1,18 @@
+{
+  "name": "Cozy — Ambient Fireplace",
+  "short_name": "Cozy",
+  "description": "Futuristic smart-mirror fireplace with seamless Spotify queue control.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#080605",
+  "theme_color": "#080605",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
