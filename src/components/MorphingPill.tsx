@@ -12,6 +12,7 @@ import {
   Play,
   Plus,
   Radio,
+  RefreshCw,
   Search,
   SkipBack,
   SkipForward,
@@ -33,7 +34,7 @@ import {
 } from '../lib/spotifyAuth';
 import { AppMode, PlaybackState, Playlist, ResolvedStyle, SpotifyDevice, Track } from '../types';
 
-export type PillTab = 'search' | 'queue' | 'playlists' | 'fire' | 'spotify';
+export type PillTab = 'queue' | 'playlists' | 'fire' | 'spotify';
 
 interface MorphingPillProps {
   isOpen: boolean;
@@ -163,9 +164,14 @@ export function MorphingPill({
     }
   }, [playback.volumePercent]);
 
-  // Debounced search
+  // Debounced search (only runs when user types a query)
   useEffect(() => {
-    if (!isOpen || activeTab !== 'search') return;
+    if (!isOpen || activeTab !== 'queue') return;
+    if (!query.trim()) {
+      setResults([]);
+      setIsSearching(false);
+      return;
+    }
     let cancelled = false;
 
     const timer = window.setTimeout(async () => {
@@ -175,7 +181,7 @@ export function MorphingPill({
         setResults(found);
         setIsSearching(false);
       }
-    }, query.trim() ? 220 : 0);
+    }, 220);
 
     return () => {
       cancelled = true;
@@ -206,9 +212,9 @@ export function MorphingPill({
       return;
     }
 
-    // Swipe up -> expand console to Search
+    // Swipe up -> expand console to Queue
     if (info.offset.y < -36 && absY > absX) {
-      onOpen('search');
+      onOpen('queue');
     }
   };
 
@@ -352,9 +358,9 @@ export function MorphingPill({
                   className="pill-trigger"
                   onClick={() => {
                     if (didDragRef.current) return;
-                    onOpen('search');
+                    onOpen('queue');
                   }}
-                  aria-label="Open search and controls"
+                  aria-label="Open queue and controls"
                 >
                   <span className="pill-trigger-label">Cozy · Queue</span>
                   {sleepRemainingSec !== null && (
@@ -396,16 +402,6 @@ export function MorphingPill({
                 onDragEnd={handleConsoleDragEnd}
               >
                 <div className="console-tabs" role="tablist">
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === 'search'}
-                    className={`console-tab ${activeTab === 'search' ? 'is-active' : ''}`}
-                    onClick={() => onChangeTab('search')}
-                  >
-                    <Search size={14} />
-                    <span>Search</span>
-                  </button>
                   <button
                     type="button"
                     role="tab"
@@ -473,9 +469,10 @@ export function MorphingPill({
                       exit={{ opacity: 0, y: -4 }}
                       transition={{ duration: 0.2, ease: COZY_EASE }}
                     >
-              {/* TAB 1: SEARCH & ADD TO QUEUE */}
-              {activeTab === 'search' && (
+              {/* TAB 1: UNIFIED SEARCH + QUEUE + PLAYBACK */}
+              {activeTab === 'queue' && (
                 <div className="console-body">
+                  {/* Search Bar */}
                   <div className="search-field">
                     <Search size={16} className="search-icon" />
                     <input
@@ -506,67 +503,85 @@ export function MorphingPill({
 
                   {musicError && <div className="inline-notice">{musicError}</div>}
 
+                  <div className="console-divider" aria-hidden="true" />
+
+                  {/* Adaptive List: Current Queue when empty, Search Results when typing */}
                   <div className="results-list">
-                    {isSearching ? (
-                      <div className="results-empty">Searching…</div>
-                    ) : results.length === 0 ? (
+                    {query.trim() ? (
+                      isSearching ? (
+                        <div className="results-empty">Searching…</div>
+                      ) : results.length === 0 ? (
+                        <div className="results-empty">No matching tracks found.</div>
+                      ) : (
+                        results.map((track) => {
+                          const queued = Boolean(justQueued[track.id]);
+                          return (
+                            <button
+                              key={track.id}
+                              type="button"
+                              className={`track-row ${queued ? 'is-queued' : ''}`}
+                              onClick={() => handleQueue(track)}
+                            >
+                              {track.albumArt ? (
+                                <img
+                                  src={track.albumArt}
+                                  alt=""
+                                  className="track-row-art"
+                                  draggable={false}
+                                />
+                              ) : (
+                                <div className="track-row-art is-placeholder" />
+                              )}
+                              <div className="track-row-meta">
+                                <span className="track-row-name">{track.name}</span>
+                                <span className="track-row-artist">{track.artist}</span>
+                              </div>
+                              <span className={`track-row-action ${queued ? 'is-done' : ''}`}>
+                                {queued ? (
+                                  <>
+                                    <Check size={14} />
+                                    <span>Queued</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Plus size={14} />
+                                    <span>Queue</span>
+                                  </>
+                                )}
+                              </span>
+                            </button>
+                          );
+                        })
+                      )
+                    ) : playback.queue.length === 0 ? (
                       <div className="results-empty">
-                        {appMode === 'spotify' && !query.trim()
-                          ? 'Type a song or artist to queue on your active Spotify device.'
-                          : 'No matching tracks found.'}
+                        Queue is empty — search above to add tracks.
                       </div>
                     ) : (
-                      results.map((track) => {
-                        const queued = Boolean(justQueued[track.id]);
-                        return (
-                          <button
-                            key={track.id}
-                            type="button"
-                            className={`track-row ${queued ? 'is-queued' : ''}`}
-                            onClick={() => handleQueue(track)}
-                          >
-                            {track.albumArt ? (
-                              <img
-                                src={track.albumArt}
-                                alt=""
-                                className="track-row-art"
-                                draggable={false}
-                              />
-                            ) : (
-                              <div className="track-row-art is-placeholder" />
-                            )}
-                            <div className="track-row-meta">
-                              <span className="track-row-name">{track.name}</span>
-                              <span className="track-row-artist">{track.artist}</span>
-                            </div>
-                            <span className={`track-row-action ${queued ? 'is-done' : ''}`}>
-                              {queued ? (
-                                <>
-                                  <Check size={14} />
-                                  <span>Queued</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Plus size={14} />
-                                  <span>Queue</span>
-                                </>
-                              )}
-                            </span>
-                          </button>
-                        );
-                      })
+                      playback.queue.map((track, idx) => (
+                        <div key={`${track.id}-${idx}`} className="queue-full-row">
+                          <span className="queue-index">{idx + 1}</span>
+                          {track.albumArt ? (
+                            <img
+                              src={track.albumArt}
+                              alt=""
+                              className="track-row-art"
+                              draggable={false}
+                            />
+                          ) : (
+                            <div className="track-row-art is-placeholder" />
+                          )}
+                          <div className="track-row-meta">
+                            <span className="track-row-name">{track.name}</span>
+                            <span className="track-row-artist">{track.artist}</span>
+                          </div>
+                        </div>
+                      ))
                     )}
                   </div>
-                </div>
-              )}
 
-              {/* TAB 2: QUEUE & PLAYBACK CONTROLS */}
-              {activeTab === 'queue' && (
-                <div className="console-body">
-                  {musicError && <div className="inline-notice">{musicError}</div>}
-
-                  {/* Playback & Device Controls */}
-                  <div className="playback-block is-top">
+                  {/* Playback Controls, Speaker Picker & Volume */}
+                  <div className="playback-block">
                     <div className="playback-strip">
                       <button
                         type="button"
@@ -672,38 +687,6 @@ export function MorphingPill({
                       />
                       <span className="vol-pct">{currentVol}%</span>
                     </div>
-                  </div>
-
-                  {/* Full Upcoming Queue List */}
-                  <div className="section-label">
-                    <span>Up Next</span>
-                  </div>
-                  <div className="queue-full-list">
-                    {playback.queue.length === 0 ? (
-                      <div className="results-empty">
-                        Queue is empty — search tracks in the Search tab to add some.
-                      </div>
-                    ) : (
-                      playback.queue.map((track, idx) => (
-                        <div key={`${track.id}-${idx}`} className="queue-full-row">
-                          <span className="queue-index">{idx + 1}</span>
-                          {track.albumArt ? (
-                            <img
-                              src={track.albumArt}
-                              alt=""
-                              className="track-row-art"
-                              draggable={false}
-                            />
-                          ) : (
-                            <div className="track-row-art is-placeholder" />
-                          )}
-                          <div className="track-row-meta">
-                            <span className="track-row-name">{track.name}</span>
-                            <span className="track-row-artist">{track.artist}</span>
-                          </div>
-                        </div>
-                      ))
-                    )}
                   </div>
                 </div>
               )}
@@ -926,6 +909,19 @@ export function MorphingPill({
                       </>
                     )}
                   </div>
+
+                  <div className="console-divider" aria-hidden="true" />
+                  <button
+                    type="button"
+                    className="reload-app-btn"
+                    onClick={() => {
+                      const base = `${window.location.origin}${window.location.pathname}`;
+                      window.location.replace(`${base}?_v=${Date.now()}`);
+                    }}
+                  >
+                    <RefreshCw size={13} />
+                    <span>Reload Cozy (Check for Updates)</span>
+                  </button>
                 </div>
               )}
                     </motion.div>
