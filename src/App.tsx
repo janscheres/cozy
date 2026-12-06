@@ -44,6 +44,14 @@ export function App() {
 
   const music = useMusicController(appMode);
 
+  // Keep stable refs for the sleep timer interval so 500ms progress ticks never reset it
+  const setVolumeRef = useRef(music.setVolume);
+  const pausePlaybackRef = useRef(music.pausePlayback);
+  const currentVolRef = useRef(music.state.volumePercent);
+  setVolumeRef.current = music.setVolume;
+  pausePlaybackRef.current = music.pausePlayback;
+  currentVolRef.current = music.state.volumePercent;
+
   const showToast = useCallback((message: string, durationMs = 2000) => {
     setToast(message);
     if (toastTimerRef.current) {
@@ -122,44 +130,45 @@ export function App() {
     setSleepEndsAt(null);
     setSleepRemainingSec(null);
     if (preFadeVolumeRef.current !== null && preFadeVolumeRef.current > 0) {
-      music.setVolume(preFadeVolumeRef.current);
+      setVolumeRef.current(preFadeVolumeRef.current);
     }
     preFadeVolumeRef.current = null;
     lastFadeStepRef.current = -1;
-  }, [music]);
+  }, []);
 
-  // Sleep Timer countdown, final-60s volume & fire fade, then pause + release Wake Lock
+  // Sleep Timer countdown, final-fade volume & fire dim, then pause + release Wake Lock
   useEffect(() => {
     if (!sleepEndsAt) return;
 
-    const tick = window.setInterval(() => {
+    const runStep = () => {
       const remaining = Math.max(0, Math.ceil((sleepEndsAt - Date.now()) / 1000));
       setSleepRemainingSec(remaining);
 
       // Final fade window (up to 60s): smoothly step down Spotify volume
       if (remaining > 0 && remaining <= sleepFadeWindowSec) {
-        const baseVol = preFadeVolumeRef.current ?? music.state.volumePercent ?? 60;
+        const baseVol = preFadeVolumeRef.current ?? currentVolRef.current ?? 60;
         const stepSize = sleepFadeWindowSec <= 30 ? 3 : 5;
         const stepBucket = Math.floor(remaining / stepSize);
         if (stepBucket !== lastFadeStepRef.current) {
           lastFadeStepRef.current = stepBucket;
           const targetVol = Math.round(baseVol * (remaining / sleepFadeWindowSec));
-          music.setVolume(targetVol);
+          setVolumeRef.current(targetVol);
         }
       }
 
       if (remaining <= 0) {
-        window.clearInterval(tick);
         setSleepEndsAt(null);
         setSleepRemainingSec(null);
         setIsPillOpen(false);
-        void music.pausePlayback();
+        void pausePlaybackRef.current();
         setIsSleeping(true);
       }
-    }, 1000);
+    };
 
+    runStep();
+    const tick = window.setInterval(runStep, 1000);
     return () => window.clearInterval(tick);
-  }, [sleepEndsAt, sleepFadeWindowSec, music]);
+  }, [sleepEndsAt, sleepFadeWindowSec]);
 
   // Adaptive idle dimming: Spatial Glass while active -> dissolves into Minimalist Mirror
   const wakeUp = useCallback(() => {
