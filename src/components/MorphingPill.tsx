@@ -33,7 +33,7 @@ import {
 } from '../lib/spotifyAuth';
 import { AppMode, PlaybackState, Playlist, ResolvedStyle, SpotifyDevice, Track } from '../types';
 
-export type PillTab = 'queue' | 'playlists' | 'fire' | 'spotify';
+export type PillTab = 'search' | 'queue' | 'playlists' | 'fire' | 'spotify';
 
 interface MorphingPillProps {
   isOpen: boolean;
@@ -165,7 +165,7 @@ export function MorphingPill({
 
   // Debounced search
   useEffect(() => {
-    if (!isOpen || activeTab !== 'queue') return;
+    if (!isOpen || activeTab !== 'search') return;
     let cancelled = false;
 
     const timer = window.setTimeout(async () => {
@@ -206,9 +206,9 @@ export function MorphingPill({
       return;
     }
 
-    // Swipe up -> expand console
+    // Swipe up -> expand console to Search
     if (info.offset.y < -36 && absY > absX) {
-      onOpen('queue');
+      onOpen('search');
     }
   };
 
@@ -352,9 +352,9 @@ export function MorphingPill({
                   className="pill-trigger"
                   onClick={() => {
                     if (didDragRef.current) return;
-                    onOpen('queue');
+                    onOpen('search');
                   }}
-                  aria-label="Open queue and fireplace controls"
+                  aria-label="Open search and controls"
                 >
                   <span className="pill-trigger-label">Cozy · Queue</span>
                   {sleepRemainingSec !== null && (
@@ -399,11 +399,21 @@ export function MorphingPill({
                   <button
                     type="button"
                     role="tab"
+                    aria-selected={activeTab === 'search'}
+                    className={`console-tab ${activeTab === 'search' ? 'is-active' : ''}`}
+                    onClick={() => onChangeTab('search')}
+                  >
+                    <Search size={14} />
+                    <span>Search</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
                     aria-selected={activeTab === 'queue'}
                     className={`console-tab ${activeTab === 'queue' ? 'is-active' : ''}`}
                     onClick={() => onChangeTab('queue')}
                   >
-                    <ListMusic size={15} />
+                    <ListMusic size={14} />
                     <span>Queue</span>
                   </button>
                   <button
@@ -413,7 +423,7 @@ export function MorphingPill({
                     className={`console-tab ${activeTab === 'playlists' ? 'is-active' : ''}`}
                     onClick={() => onChangeTab('playlists')}
                   >
-                    <Disc3 size={15} />
+                    <Disc3 size={14} />
                     <span>Playlists</span>
                   </button>
                   <button
@@ -423,7 +433,7 @@ export function MorphingPill({
                     className={`console-tab ${activeTab === 'fire' ? 'is-active' : ''}`}
                     onClick={() => onChangeTab('fire')}
                   >
-                    <Flame size={15} />
+                    <Flame size={14} />
                     <span>Fire</span>
                   </button>
                   <button
@@ -433,7 +443,7 @@ export function MorphingPill({
                     className={`console-tab ${activeTab === 'spotify' ? 'is-active' : ''}`}
                     onClick={() => onChangeTab('spotify')}
                   >
-                    <Radio size={15} />
+                    <Radio size={14} />
                     <span>Spotify</span>
                   </button>
                 </div>
@@ -463,8 +473,8 @@ export function MorphingPill({
                       exit={{ opacity: 0, y: -4 }}
                       transition={{ duration: 0.2, ease: COZY_EASE }}
                     >
-              {/* TAB 1: QUEUE, PLAYBACK & SPOTIFY VOLUME */}
-              {activeTab === 'queue' && (
+              {/* TAB 1: SEARCH & ADD TO QUEUE */}
+              {activeTab === 'search' && (
                 <div className="console-body">
                   <div className="search-field">
                     <Search size={16} className="search-icon" />
@@ -547,9 +557,16 @@ export function MorphingPill({
                       })
                     )}
                   </div>
+                </div>
+              )}
 
-                  {/* Playback & Device Strip */}
-                  <div className="playback-block">
+              {/* TAB 2: QUEUE & PLAYBACK CONTROLS */}
+              {activeTab === 'queue' && (
+                <div className="console-body">
+                  {musicError && <div className="inline-notice">{musicError}</div>}
+
+                  {/* Playback & Device Controls */}
+                  <div className="playback-block is-top">
                     <div className="playback-strip">
                       <button
                         type="button"
@@ -592,7 +609,6 @@ export function MorphingPill({
                       </div>
                     </div>
 
-                    {/* Optional expandable Spotify Connect Speaker Picker */}
                     <AnimatePresence>
                       {showDevices && (
                         <motion.div
@@ -630,7 +646,6 @@ export function MorphingPill({
                       )}
                     </AnimatePresence>
 
-                    {/* Spotify Volume Slider */}
                     <div className="spotify-volume-row">
                       <button
                         type="button"
@@ -657,6 +672,38 @@ export function MorphingPill({
                       />
                       <span className="vol-pct">{currentVol}%</span>
                     </div>
+                  </div>
+
+                  {/* Full Upcoming Queue List */}
+                  <div className="section-label">
+                    <span>Up Next</span>
+                  </div>
+                  <div className="queue-full-list">
+                    {playback.queue.length === 0 ? (
+                      <div className="results-empty">
+                        Queue is empty — search tracks in the Search tab to add some.
+                      </div>
+                    ) : (
+                      playback.queue.map((track, idx) => (
+                        <div key={`${track.id}-${idx}`} className="queue-full-row">
+                          <span className="queue-index">{idx + 1}</span>
+                          {track.albumArt ? (
+                            <img
+                              src={track.albumArt}
+                              alt=""
+                              className="track-row-art"
+                              draggable={false}
+                            />
+                          ) : (
+                            <div className="track-row-art is-placeholder" />
+                          )}
+                          <div className="track-row-meta">
+                            <span className="track-row-name">{track.name}</span>
+                            <span className="track-row-artist">{track.artist}</span>
+                          </div>
+                        </div>
+                      ))
+                    )}
                   </div>
                 </div>
               )}

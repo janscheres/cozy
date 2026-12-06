@@ -23,7 +23,7 @@ export function App() {
   });
 
   const [isPillOpen, setIsPillOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<PillTab>('queue');
+  const [activeTab, setActiveTab] = useState<PillTab>('search');
   const [isIdle, setIsIdle] = useState<boolean>(false);
   const [toast, setToast] = useState<string | null>(null);
   const [accentColor, setAccentColor] = useState<string>(DEFAULT_ACCENT);
@@ -191,7 +191,7 @@ export function App() {
     };
   }, [wakeUp]);
 
-  const handleOpenPill = useCallback((tab: PillTab = 'queue') => {
+  const handleOpenPill = useCallback((tab: PillTab = 'search') => {
     setActiveTab(tab);
     setIsPillOpen(true);
   }, []);
